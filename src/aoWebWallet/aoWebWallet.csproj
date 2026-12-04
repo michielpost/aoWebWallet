@@ -28,9 +28,9 @@
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0" />
 		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.0" PrivateAssets="all" />
-		<PackageReference Include="QRCoder" Version="1.8.1" />
+		<PackageReference Include="QRCoder" Version="1.9.0" />
 		<PackageReference Include="ReactorBlazorQRCodeScanner" Version="1.0.10" />
-		<PackageReference Include="Soenneker.Blazor.Utils.Navigation" Version="11.0.1242" />
+		<PackageReference Include="Soenneker.Blazor.Utils.Navigation" Version="11.0.1255" />
 	</ItemGroup>
 
 	<ItemGroup>
