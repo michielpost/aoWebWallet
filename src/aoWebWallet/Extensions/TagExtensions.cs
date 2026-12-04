@@ -12,7 +12,7 @@ namespace aoWebWallet.Extensions
 
         public static string ToSendCommand(this ArweaveBlazor.Models.Tag tag)
         {
-            return $"{tag.Name} = \"{tag.Value}\"";
+            return $"{LuaHelper.ToLuaTableKey(tag.Name)} = {LuaHelper.ToLuaStringLiteral(tag.Value)}";
         }
     }
 }

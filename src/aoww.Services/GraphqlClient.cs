@@ -20,8 +20,54 @@ namespace aoww.Services
             this.config = config.Value;
         }
 
+        /// <summary>
+        /// Arweave transaction/process addresses are always 43 base64url characters.
+        /// Values are interpolated into GraphQL query strings, so anything else is rejected
+        /// to prevent query injection.
+        /// </summary>
+        public static bool IsValidArweaveId(string? value)
+        {
+            if (value == null || value.Length != 43)
+                return false;
+
+            foreach (var c in value)
+            {
+                if (!IsBase64UrlCharacter(c))
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Cursors are opaque base64 values returned by Arweave. Validate the character set
+        /// before interpolating them into a GraphQL query string.
+        /// </summary>
+        public static bool IsValidCursor(string? cursor)
+        {
+            if (string.IsNullOrEmpty(cursor) || cursor.Length > 1024)
+                return false;
+
+            foreach (var c in cursor)
+            {
+                if (!IsBase64UrlCharacter(c) && c != '+' && c != '/' && c != '=')
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static bool IsBase64UrlCharacter(char c)
+            => c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_';
+
+        private static bool IsValidCursorOrEmpty(string? cursor)
+            => string.IsNullOrEmpty(cursor) || IsValidCursor(cursor);
+
         public async Task<List<AoTransaction>> GetTransactionsIn(string address, string? cursor = null)
         {
+            if (!IsValidArweaveId(address) || !IsValidCursorOrEmpty(cursor))
+                return new();
+
             string query = $$"""
                                 query {
                                   transactions(
@@ -72,6 +118,9 @@ namespace aoww.Services
 
         public async Task<List<TokenTransfer>> GetTransactionsOut(string address, string? cursor = null)
         {
+            if (!IsValidArweaveId(address) || !IsValidCursorOrEmpty(cursor))
+                return new();
+
             string query = $$"""
                         query {
                           transactions(
@@ -123,6 +172,9 @@ namespace aoww.Services
 
         public async Task<List<TokenTransfer>> GetTokenTransfers(string address, string? cursor = null)
         {
+            if (!IsValidArweaveId(address) || !IsValidCursorOrEmpty(cursor))
+                return new();
+
             string query = $$"""
                                 query {
                                   transactions(
@@ -174,6 +226,9 @@ namespace aoww.Services
 
         public async Task<List<TokenTransfer>> GetTokenTransfersIn(string address, string? cursor = null)
         {
+            if (!IsValidArweaveId(address) || !IsValidCursorOrEmpty(cursor))
+                return new();
+
             string query = $$"""
                                 query {
                                   transactions(
@@ -431,6 +486,9 @@ namespace aoww.Services
 
         public async Task<List<TokenTransfer>> GetTransactionsOutFromProcess(string address, string? cursor = null)
         {
+            if (!IsValidArweaveId(address) || !IsValidCursorOrEmpty(cursor))
+                return new();
+
             string query = $$"""
                 query {
                   transactions(
@@ -482,6 +540,9 @@ namespace aoww.Services
 
         public async Task<TokenTransfer?> GetTransactionsById(string txId)
         {
+            if (!IsValidArweaveId(txId))
+                return null;
+
             string query = $$"""
                 query {
                   transactions(
@@ -529,6 +590,9 @@ namespace aoww.Services
 
         public async Task<List<TokenTransfer>> GetTransactionsForToken(string tokenId, string? cursor = null)
         {
+            if (!IsValidArweaveId(tokenId) || !IsValidCursorOrEmpty(cursor))
+                return new();
+
             string query = $$"""
                 query {
                   transactions(
@@ -579,6 +643,9 @@ namespace aoww.Services
 
         public async Task<List<AoActionInfo>> GetActionsForProcess(string processId, string? cursor = null)
         {
+            if (!IsValidArweaveId(processId) || !IsValidCursorOrEmpty(cursor))
+                return new();
+
             string query = $$"""
                 query {
                   transactions(
@@ -665,6 +732,9 @@ namespace aoww.Services
 
         public async Task<List<AoProcessInfo>> GetAoProcessesForAddress(string address)
         {
+            if (!IsValidArweaveId(address))
+                return new();
+
             string query = $$"""
                 query {
                   transactions(
@@ -705,6 +775,9 @@ namespace aoww.Services
 
         public async Task<AoProcessInfo?> GetOwnerForAoProcessAddress(string address)
         {
+            if (!IsValidArweaveId(address))
+                return null;
+
             string query = $$"""
                 query {
                   transactions(

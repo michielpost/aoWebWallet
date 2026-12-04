@@ -36,23 +36,23 @@ namespace aoww.ProcesModels.Action
 
             StringBuilder sb = new StringBuilder();
 
-            sb.Append($"{Target.Key}={Target.Value}&");
+            sb.Append($"{Escape(Target.Key)}={Escape(Target.Value)}&");
 
             foreach (var param in Filled)
             {
-                sb.Append($"{param.Key}={param.Value}&");
+                sb.Append($"{Escape(param.Key)}={Escape(param.Value)}&");
             }
 
             foreach (var param in AllInputs)
             {
-                var args = string.Join(';', param.Args);
+                var args = string.Join(';', param.Args.Select(Escape));
                 if (args.Length > 0)
                 {
-                    sb.Append($"X-{param.ParamType}={param.Key};{args}&");
+                    sb.Append($"X-{param.ParamType}={Escape(param.Key)};{args}&");
                 }
                 else
                 {
-                    sb.Append($"X-{param.ParamType}={param.Key}&");
+                    sb.Append($"X-{param.ParamType}={Escape(param.Key)}&");
                 }
             }
 
@@ -61,6 +61,13 @@ namespace aoww.ProcesModels.Action
 
             return sb.ToString().TrimEnd('&');
         }
+
+        /// <summary>
+        /// Encodes a key or value so it can't break out of its query string parameter
+        /// and inject additional parameters.
+        /// </summary>
+        private static string Escape(string? value)
+            => System.Uri.EscapeDataString(value ?? string.Empty);
 
         public static AoAction CreateFromQueryString(string qstring)
         {
@@ -84,8 +91,8 @@ namespace aoww.ProcesModels.Action
                     string? actionValue = val.ToString();
                     ActionParamType actionParamType = ActionParamType.Filled;
 
-                    var actionValueSplit = actionValue.Split(';', StringSplitOptions.RemoveEmptyEntries);
-                    actionValue = actionValueSplit.First();
+                    var actionValueSplit = (actionValue ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries);
+                    actionValue = actionValueSplit.Length > 0 ? actionValueSplit[0] : string.Empty;
                     List<string> args = actionValueSplit.Skip(1).ToList();
 
                     if (key.Equals($"X-{nameof(HasData)}", StringComparison.InvariantCultureIgnoreCase))

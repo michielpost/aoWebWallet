@@ -94,5 +94,37 @@ namespace aoww.Services.Tests
                 // Expected.
             }
         }
+
+        [TestMethod]
+        public void DecryptWallet_CorruptedPayload_ThrowsCryptographicException()
+        {
+            // Stored wallets can be corrupted (truncated, partially overwritten storage).
+            // Those used to surface as FormatException/ArgumentOutOfRangeException.
+            var corruptedValues = new[]
+            {
+                "v2:",
+                "v2:zz",
+                "v2:abc",
+                "v2:" + new string('a', 60),
+                "v2:" + new string('a', 120),
+                "abc",
+                "zzzz",
+                "aaaa",
+                ""
+            };
+
+            foreach (var corrupted in corruptedValues)
+            {
+                try
+                {
+                    EncryptionService.DecryptWallet("password", corrupted);
+                    Assert.Fail($"Expected a CryptographicException for corrupted payload '{corrupted}'.");
+                }
+                catch (System.Security.Cryptography.CryptographicException)
+                {
+                    // Expected.
+                }
+            }
+        }
     }
 }
