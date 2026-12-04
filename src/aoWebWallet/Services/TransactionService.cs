@@ -62,10 +62,12 @@ namespace aoWebWallet.Services
 
                      if(token?.TokenData?.Denomination != null)
                      {
+                         if (!long.TryParse(balanceInput.Value, out long longValue))
+                             continue;
+
                          string original1 = $"You received {balanceInput.Value}";
                          string original2 = $"You transferred {balanceInput.Value}";
 
-                         long longValue = long.Parse(balanceInput.Value);
                          var formatValue = BalanceHelper.FormatBalance(longValue, token.TokenData.Denomination.Value);
 
                          string replace1 = $"You received {formatValue} {token.TokenData.Ticker}";

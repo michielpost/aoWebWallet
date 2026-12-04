@@ -1,4 +1,5 @@
 using aoWebWallet.Models;
+using aoWebWallet.Extensions;
 using ArweaveBlazor;
 using ArweaveBlazor.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,10 +20,13 @@ namespace aoWebWallet.Services
         {
             string data = EmbeddedResourceReader.ReadResource("aoWebWallet.ProcessTemplates.token.lua");
 
-            data = data.Replace("ao.id", $"\"{address}\"");
+            // Values are user supplied, so they are escaped before being placed inside the
+            // single quoted Lua strings of the template to prevent code injection.
+            data = data.Replace("ao.id", LuaHelper.ToLuaStringLiteral(address));
             data = data.Replace("$Denomination$", tokenModel.Denomination.ToString());
-            data = data.Replace("$Ticker$", tokenModel.Ticker);
-            data = data.Replace("$Logo$", tokenModel.LogoUrl);
+            data = data.Replace("$Name$", LuaHelper.EscapeString(tokenModel.Name));
+            data = data.Replace("$Ticker$", LuaHelper.EscapeString(tokenModel.Ticker));
+            data = data.Replace("$Logo$", LuaHelper.EscapeString(tokenModel.LogoUrl));
 
             return data;
         }
@@ -49,15 +53,19 @@ namespace aoWebWallet.Services
                 }
 
                 string? dataId = null;
-                int retryCount = 0;
+                int attempts = 0;
                 const int maxRetries = 10;
                 const int retryDelay = 2000; // 2 seconds
 
                 CreateTokenProgress.DataLoader.ProgressMsg = "Submitting token data...";
                 CreateTokenProgress.ForcePropertyChanged();
 
-                while (dataId == null && retryCount < maxRetries)
+                while (dataId == null && attempts < maxRetries)
                 {
+                    // Count every attempt, also the ones that return no id without throwing,
+                    // otherwise the loop would never end.
+                    attempts++;
+
                     try
                     {
                         await Task.Delay(retryDelay);
@@ -65,12 +73,11 @@ namespace aoWebWallet.Services
                     {
                         new Tag() { Name = "Action", Value = "Eval"},
                     });
-                        Console.WriteLine("DataId: " + dataId);
+                        Console.WriteLine($"Attempt {attempts}, dataId: {dataId}");
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"Attempt {retryCount + 1} failed: {ex.Message}");
-                        retryCount++;
+                        Console.WriteLine($"Attempt {attempts} failed: {ex.Message}");
                     }
                 }
 

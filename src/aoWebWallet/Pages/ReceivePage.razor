@@ -83,7 +83,7 @@
                 <MudPaper Class="pa-4">
                     @{
                         var itemName = "AOS Command";
-                    var aosCommandText = "Send({ Target = \"" + BindingContext.Token.TokenId + "\", Action = \"Transfer\", Recipient = \"" + Address + "\", Quantity = \"TOKEN_AMOUNT\"})";
+                    var aosCommandText = "Send({ Target = \"" + LuaHelper.EscapeString(BindingContext.Token.TokenId) + "\", Action = \"Transfer\", Recipient = \"" + LuaHelper.EscapeString(Address) + "\", Quantity = \"TOKEN_AMOUNT\"})";
                     }
                     <MudStack>
                         <MudText Typo="Typo.h6">aos command</MudText>

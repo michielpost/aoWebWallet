@@ -18,6 +18,9 @@ namespace aoww.Services
         private const int NonceSizeBytes = 24;
         private const int KeySizeBytes = 32;
         private const int Pbkdf2Iterations = 210_000;
+        // XSalsa20Poly1305 adds a 16 byte authentication tag, so a valid payload is never
+        // shorter than salt + nonce + tag.
+        private const int TagSizeBytes = 16;
 
         /// <summary>
         /// Encrypts a wallet JWK with a password.
@@ -44,7 +47,10 @@ namespace aoww.Services
         {
             if (encryptedJwk.StartsWith(V2Prefix, StringComparison.Ordinal))
             {
-                var payload = HexStringToByteArray(encryptedJwk.Substring(V2Prefix.Length));
+                var payload = ParseEncryptedPayload(encryptedJwk.Substring(V2Prefix.Length));
+
+                if (payload.Length < SaltSizeBytes + NonceSizeBytes + TagSizeBytes)
+                    throw new CryptographicException("Failed to decrypt wallet. Wrong password or corrupted data.");
 
                 var salt = payload[0..SaltSizeBytes];
                 var nonce = payload[SaltSizeBytes..(SaltSizeBytes + NonceSizeBytes)];
@@ -64,7 +70,10 @@ namespace aoww.Services
             // recover both JWKs via a two-time-pad attack) but is kept here, read-only, so
             // wallets encrypted before this fix can still be unlocked.
             var legacyKey = EncryptionService.GenerateKeys(secretKey);
-            var cipherData = HexStringToByteArray(encryptedJwk);
+            var cipherData = ParseEncryptedPayload(encryptedJwk);
+
+            if (cipherData.Length < TagSizeBytes)
+                throw new CryptographicException("Failed to decrypt wallet. Wrong password or corrupted data.");
 
             var decrypt = EncryptionService.Decrypt(cipherData, legacyKey.privateKey);
             if (decrypt == null)
@@ -76,6 +85,25 @@ namespace aoww.Services
         private static byte[] DeriveKeyV2(string secretKey, byte[] salt)
         {
             return Rfc2898DeriveBytes.Pbkdf2(System.Text.Encoding.UTF8.GetBytes(secretKey), salt, Pbkdf2Iterations, HashAlgorithmName.SHA256, KeySizeBytes);
+        }
+
+        /// <summary>
+        /// Decodes a hex encoded encrypted payload. Corrupted or tampered values are reported
+        /// as a <see cref="CryptographicException"/> instead of leaking low level parse errors.
+        /// </summary>
+        private static byte[] ParseEncryptedPayload(string hex)
+        {
+            if (string.IsNullOrEmpty(hex) || hex.Length % 2 != 0)
+                throw new CryptographicException("Failed to decrypt wallet. Wrong password or corrupted data.");
+
+            try
+            {
+                return HexStringToByteArray(hex);
+            }
+            catch (Exception ex) when (ex is FormatException or ArgumentException or OverflowException)
+            {
+                throw new CryptographicException("Failed to decrypt wallet. Wrong password or corrupted data.");
+            }
         }
 
         public static byte[] HexStringToByteArray(string hex)
