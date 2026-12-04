@@ -9,12 +9,18 @@
     <MudStack Spacing="2">
 
         <MudFocusTrap Disabled="@Disabled" DefaultFocus="@DefaultFocus">
-            <MudTextField @bind-Value="Name" Label="Wallet Name" Variant="Variant.Text"></MudTextField>
+            <MudTextField @bind-Value="Name" Label="Wallet Name" Variant="Variant.Text" Disabled="@Creating" OnKeyDown="HandleKeyDown"></MudTextField>
         </MudFocusTrap>
 
-        <MudText DefaultFocus="DefaultFocus" Color="Color.Secondary">@Progress</MudText>
+        <div Class="d-flex" Style="align-items: center; gap: 8px;">
+            @if (Creating)
+            {
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" />
+            }
+            <MudText DefaultFocus="DefaultFocus" Color="Color.Secondary">@Progress</MudText>
+        </div>
         <div Class="d-w-100 d-flex mt-2">
-            <MudButton Disabled="ButtonDisabled" Class="text-transform-none"  Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit">
+            <MudButton Disabled="@ButtonDisabled" Class="text-transform-none"  Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit">
                 Create aoWW Wallet
             </MudButton>
         </div>
@@ -39,6 +45,16 @@
     [Parameter]
     public bool IsExpanded { get; set; }
 
+    private bool Creating { get; set; }
+
+    private async Task HandleKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            await Submit();
+        }
+    }
+
     private void OnExpandCollapseClick()
     {
         IsExpanded = !IsExpanded;
@@ -46,46 +62,66 @@
 
     public async Task<bool> Submit()
     {
-        if (ButtonDisabled)
+        if (ButtonDisabled || Creating)
             return false;
 
         ButtonDisabled = true;
-        var jwk = await ArweaveService.GenerateWallet();
-        var address = await ArweaveService.GetAddress(jwk);
+        Creating = true;
+        Progress = "Creating wallet, this can take a few seconds...";
+
+        // Generation runs synchronously in the browser, so give the spinner a chance to render first.
+        await Task.Delay(50);
+
+        try
+        {
+            var jwk = await ArweaveService.GenerateWallet();
+            var address = await ArweaveService.GetAddress(jwk);
 
 
-        var wallet = new Wallet
+            var wallet = new Wallet
+                {
+                    Address = address,
+                    Name = Name,
+                    JwkSecret = jwk,
+                    Source = WalletTypes.Generated,
+                    IsReadOnly = false,
+                    LastBackedUpDate = null,
+                    AddedDate = DateTimeOffset.UtcNow
+                };
+
+            if (!string.IsNullOrEmpty(BindingContext.SecretKey))
             {
-                Address = address,
-                Name = Name,
-                JwkSecret = jwk,
-                Source = WalletTypes.Generated,
-                IsReadOnly = false,
-                LastBackedUpDate = null,
-                AddedDate = DateTimeOffset.UtcNow
-            };
+                var jwkEncrypted = EncryptionService.EncryptWallet(BindingContext.SecretKey, jwk);
+                wallet.JwkEncrypted = jwkEncrypted;
+            }
 
-        if(!string.IsNullOrEmpty(BindingContext.SecretKey))
-        {
-            var jwkEncrypted = EncryptionService.EncryptWallet(BindingContext.SecretKey, jwk);
-            wallet.JwkEncrypted = jwkEncrypted;
+            await BindingContext.SaveWallet(wallet);
+
+            Snackbar.Add($"Wallet added ({address})", Severity.Info);
+
+            Progress = null;
+
+            if (MudDialog != null)
+            {
+                MudDialog.Close();
+            }
+            else
+            {
+                NavigationManager.NavigateTo($"/wallet/{wallet.Address}");
+            }
+
+            return true;
         }
-
-        await BindingContext.SaveWallet(wallet);
-
-        Snackbar.Add($"Wallet added ({address})", Severity.Info);
-
-        ButtonDisabled = false;
-
-        if (MudDialog != null)
+        catch (Exception ex)
         {
-            MudDialog.Close();
+            Snackbar.Add($"Unable to create wallet: {ex.Message}", Severity.Error);
+            Progress = null;
+            return false;
         }
-        else
+        finally
         {
-            NavigationManager.NavigateTo($"/wallet/{wallet.Address}");
+            Creating = false;
+            ButtonDisabled = false;
         }
-
-        return true;
     }
 }
